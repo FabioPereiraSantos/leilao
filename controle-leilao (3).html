@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Livro de Lotes — Controle de Custos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink: #1e2a22;
+    --ink-2: #263a2d;
+    --paper: #f3e9d3;
+    --paper-2: #ece0c4;
+    --line: #cdbd94;
+    --gold: #c9a227;
+    --rust: #b85c38;
+    --gain: #3e6b4c;
+    --loss: #9c3b3b;
+    --ink-text: #2a251a;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse at top left, rgba(201,162,39,0.06), transparent 55%),
+      var(--ink);
+    background-attachment:fixed;
+    color:var(--paper);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    padding:32px 20px 80px;
+  }
+  .wrap{max-width:960px;margin:0 auto;}
+
+  .header{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:16px;margin-bottom:28px;border-bottom:2px solid rgba(201,162,39,0.35);padding-bottom:20px;}
+  .header h1{
+    font-family:'Fraunces',serif;
+    font-weight:700;
+    font-size:clamp(28px,4vw,40px);
+    letter-spacing:0.5px;
+    margin:0 0 4px;
+    color:var(--paper);
+  }
+  .header .sub{font-size:13px;letter-spacing:1.5px;text-transform:uppercase;color:var(--gold);opacity:0.85;}
+  .btn-add{
+    background:var(--rust);
+    color:var(--paper);
+    border:none;
+    padding:12px 22px;
+    font-family:'Inter',sans-serif;
+    font-weight:600;
+    font-size:14px;
+    border-radius:3px;
+    cursor:pointer;
+    display:flex;align-items:center;gap:8px;
+    transition:filter 0.15s ease, transform 0.1s ease;
+    box-shadow:0 2px 0 rgba(0,0,0,0.25);
+  }
+  .btn-add:hover{filter:brightness(1.1);}
+  .btn-add:active{transform:translateY(1px);box-shadow:0 1px 0 rgba(0,0,0,0.25);}
+
+  .summary{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:1px;
+    background:rgba(201,162,39,0.35);
+    border:1px solid rgba(201,162,39,0.35);
+    border-radius:4px;
+    overflow:hidden;
+    margin-bottom:34px;
+  }
+  .summary .cell{
+    background:var(--ink-2);
+    padding:16px 18px;
+  }
+  .summary .cell .label{font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:var(--gold);opacity:0.8;margin-bottom:6px;}
+  .summary .cell .value{font-family:'IBM Plex Mono',monospace;font-size:19px;font-weight:600;color:var(--paper);}
+  .summary .cell.gain .value{color:#7fb894;}
+  .summary .cell.loss .value{color:#d98a8a;}
+  @media(max-width:640px){.summary{grid-template-columns:repeat(2,1fr);}}
+
+  .dashboard{margin-bottom:34px;}
+  .dashboard-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;}
+  .dashboard-header h2{
+    font-family:'Fraunces',serif;font-size:18px;font-weight:600;margin:0;
+    color:var(--paper);letter-spacing:0.3px;
+  }
+  .dashboard-header h2 .count{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--gold);opacity:0.8;margin-left:8px;}
+  .filter-chip{
+    display:flex;align-items:center;gap:8px;
+    background:var(--rust);color:var(--paper);
+    padding:6px 8px 6px 14px;border-radius:20px;font-size:13px;font-weight:600;
+  }
+  .filter-chip button{
+    background:rgba(255,255,255,0.2);border:none;color:var(--paper);
+    width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:12px;
+    display:flex;align-items:center;justify-content:center;line-height:1;
+  }
+  .filter-chip button:hover{background:rgba(255,255,255,0.35);}
+
+  .auction-cards{
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(200px,1fr));
+    gap:12px;
+  }
+  .auction-card{
+    background:var(--ink-2);
+    border:1px solid rgba(201,162,39,0.25);
+    border-radius:5px;
+    padding:14px 16px;
+    cursor:pointer;
+    text-align:left;
+    transition:border-color 0.15s ease, transform 0.1s ease;
+  }
+  .auction-card:hover{border-color:var(--gold);}
+  .auction-card:active{transform:translateY(1px);}
+  .auction-card.active{border-color:var(--gold);background:#2c4234;}
+  .auction-card .ac-number{font-family:'Fraunces',serif;font-size:17px;font-weight:600;color:var(--paper);margin-bottom:2px;}
+  .auction-card .ac-date{font-size:11px;color:var(--gold);opacity:0.75;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px;}
+  .auction-card .ac-stats{font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:rgba(243,233,211,0.85);display:flex;flex-direction:column;gap:3px;}
+  .auction-card .ac-stats .ac-margin.gain{color:#7fb894;}
+  .auction-card .ac-stats .ac-margin.loss{color:#d98a8a;}
+  .no-auctions{color:rgba(243,233,211,0.5);font-size:13px;padding:14px 2px;}
+
+  .auth-overlay{
+    position:fixed;inset:0;z-index:1000;
+    background:var(--ink);
+    display:flex;align-items:center;justify-content:center;
+    padding:20px;
+  }
+  .auth-card{
+    background:var(--paper);color:var(--ink-text);
+    width:100%;max-width:380px;
+    border-radius:8px;
+    padding:32px 28px;
+    box-shadow:0 20px 50px rgba(0,0,0,0.4);
+  }
+  .auth-card .auth-glyph{font-family:'Fraunces',serif;font-size:36px;color:var(--rust);text-align:center;margin-bottom:6px;}
+  .auth-card h2{font-family:'Fraunces',serif;font-size:21px;font-weight:600;text-align:center;margin:0 0 4px;}
+  .auth-card .auth-sub{font-size:12.5px;text-align:center;color:#7a6d51;margin-bottom:22px;}
+  .auth-card label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#5c5340;margin-bottom:5px;font-weight:600;}
+  .auth-card input{
+    width:100%;padding:10px 12px;border:1px solid var(--line);background:#fbf6ea;
+    border-radius:3px;font-family:'Inter',sans-serif;font-size:14px;color:var(--ink-text);
+    margin-bottom:14px;
+  }
+  .auth-card input:focus{outline:2px solid var(--rust);outline-offset:1px;}
+  .auth-card .auth-error{color:var(--loss);font-size:12.5px;margin:-6px 0 14px;min-height:16px;}
+  .auth-card button.btn-primary{width:100%;padding:11px;font-size:14px;}
+  .auth-card .auth-switch{text-align:center;margin-top:14px;font-size:12.5px;color:#7a6d51;}
+  .auth-card .auth-switch a{color:var(--rust);cursor:pointer;text-decoration:underline;}
+
+  .add-form{
+    background:var(--paper);
+    color:var(--ink-text);
+    border-radius:6px;
+    padding:22px;
+    margin-bottom:36px;
+    display:none;
+    box-shadow:0 8px 24px rgba(0,0,0,0.25);
+  }
+  .add-form.open{display:block;}
+  .add-form h3{font-family:'Fraunces',serif;font-size:20px;margin:0 0 16px;font-weight:600;}
+  .form-grid{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:12px;margin-bottom:12px;}
+  .form-grid.meta{grid-template-columns:1.4fr 1fr 1fr;}
+  @media(max-width:640px){.form-grid{grid-template-columns:1fr;}.form-grid.meta{grid-template-columns:1fr;}}
+  .field label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#5c5340;margin-bottom:5px;font-weight:600;}
+  .field input{
+    width:100%;
+    padding:9px 10px;
+    border:1px solid var(--line);
+    background:#fbf6ea;
+    border-radius:3px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:14px;
+    color:var(--ink-text);
+  }
+  .field input.text-input{font-family:'Inter',sans-serif;}
+  .field input:focus{outline:2px solid var(--rust);outline-offset:1px;}
+  .form-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:6px;}
+  .btn-secondary{background:transparent;border:1px solid var(--ink-text);color:var(--ink-text);padding:9px 18px;border-radius:3px;font-weight:600;font-size:13px;cursor:pointer;}
+  .btn-primary{background:var(--ink);color:var(--paper);border:none;padding:9px 18px;border-radius:3px;font-weight:600;font-size:13px;cursor:pointer;}
+  .form-divider{border:none;border-top:1px dashed var(--line);margin:4px 0 16px;}
+
+  .lots{display:flex;flex-direction:column;gap:18px;}
+  .lot{
+    display:flex;
+    background:var(--paper);
+    border-radius:6px;
+    overflow:hidden;
+    box-shadow:0 6px 18px rgba(0,0,0,0.28);
+    position:relative;
+  }
+  .lot-tab{
+    background:var(--ink);
+    color:var(--gold);
+    min-width:84px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    padding:14px 8px;
+    position:relative;
+    border-right:2px dashed rgba(201,162,39,0.5);
+  }
+  .lot-tab .lot-label{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;opacity:0.75;margin-bottom:4px;}
+  .lot-tab .lot-num{font-family:'Fraunces',serif;font-weight:700;font-size:30px;line-height:1;}
+  .lot-body{flex:1;padding:16px 20px;color:var(--ink-text);position:relative;}
+  .lot-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px;}
+  .lot-name-input{
+    font-family:'Fraunces',serif;
+    font-size:19px;
+    font-weight:600;
+    border:none;
+    background:transparent;
+    color:var(--ink-text);
+    padding:2px 0;
+    border-bottom:1px solid transparent;
+    width:100%;
+  }
+  .lot-name-input:focus{outline:none;border-bottom:1px solid var(--rust);}
+  .lot-delete{
+    background:none;border:none;color:#8a7d5e;cursor:pointer;padding:4px;flex-shrink:0;
+    opacity:0.6;transition:opacity 0.15s ease, color 0.15s ease;
+  }
+  .lot-delete:hover{opacity:1;color:var(--loss);}
+
+  .lot-meta{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:12px;margin-bottom:14px;padding-bottom:14px;border-bottom:1px dashed var(--line);}
+  @media(max-width:560px){.lot-meta{grid-template-columns:1fr;}}
+  .lot-meta .meta-field label{display:block;font-size:9.5px;text-transform:uppercase;letter-spacing:1px;color:#8a7d5e;margin-bottom:3px;font-weight:600;}
+  .lot-meta .meta-field input{
+    width:100%;border:none;border-bottom:1px solid transparent;background:transparent;
+    font-family:'Inter',sans-serif;font-size:13.5px;color:var(--ink-text);padding:2px 0;
+  }
+  .lot-meta .meta-field input:focus{outline:none;border-bottom:1px solid var(--rust);}
+  .lot-meta .meta-field input::placeholder{color:#b3a686;}
+
+  .lot-figures{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:12px;}
+  @media(max-width:640px){.lot-figures{grid-template-columns:1fr 1fr;}}
+  .figure label{display:block;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#7a6d51;margin-bottom:4px;font-weight:600;}
+  .figure .currency-wrap{display:flex;align-items:center;border:1px solid var(--line);border-radius:3px;background:#fbf6ea;}
+  .figure .currency-wrap span{padding:0 0 0 9px;font-family:'IBM Plex Mono',monospace;font-size:13px;color:#7a6d51;}
+  .figure input{
+    border:none;background:transparent;padding:8px 8px 8px 4px;
+    font-family:'IBM Plex Mono',monospace;font-size:14px;color:var(--ink-text);width:100%;
+  }
+  .figure input:focus{outline:none;}
+  .figure .currency-wrap:focus-within{outline:2px solid var(--rust);outline-offset:1px;}
+
+  .commission-breakdown{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;color:#7a6d51;
+    display:flex;flex-wrap:wrap;gap:4px 18px;margin-bottom:12px;
+  }
+  .commission-breakdown span b{color:#5c5340;font-weight:600;}
+
+  .lot-bottom{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:12px;flex-wrap:wrap;gap:10px;}
+  .margin-line{font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:600;}
+  .margin-line .roi{font-size:12px;font-weight:400;color:#7a6d51;margin-left:8px;}
+  .stamp{
+    font-family:'Fraunces',serif;
+    font-weight:700;
+    font-size:13px;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    padding:5px 14px;
+    border:2px solid;
+    border-radius:3px;
+    transform:rotate(-4deg);
+    opacity:0.9;
+  }
+  .stamp.gain{color:var(--gain);border-color:var(--gain);}
+  .stamp.loss{color:var(--loss);border-color:var(--loss);}
+  .stamp.pending{color:#8a7d5e;border-color:#8a7d5e;transform:rotate(0deg);}
+
+  .empty-state{
+    text-align:center;padding:60px 20px;color:rgba(243,233,211,0.6);
+  }
+  .empty-state .glyph{font-family:'Fraunces',serif;font-size:48px;color:var(--gold);opacity:0.5;margin-bottom:12px;}
+  .loading{text-align:center;padding:60px;color:rgba(243,233,211,0.6);font-family:'IBM Plex Mono',monospace;}
+
+  .footnote{text-align:center;margin-top:36px;font-size:12px;color:rgba(243,233,211,0.4);}
+</style>
+</head>
+<body>
+<div class="auth-overlay" id="authOverlay"></div>
+
+<div class="wrap">
+  <div class="header">
+    <div>
+      <h1>Livro de Lotes</h1>
+      <div class="sub">Controle de custos do leilão</div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button class="btn-add" id="changePassBtn" style="background:transparent;border:1px solid var(--gold);color:var(--gold);box-shadow:none;">
+        Alterar senha
+      </button>
+      <button class="btn-add" id="logoutBtn" style="background:transparent;border:1px solid var(--gold);color:var(--gold);box-shadow:none;">
+        Sair
+      </button>
+      <button class="btn-add" id="exportBtn" style="background:transparent;border:1px solid var(--gold);color:var(--gold);box-shadow:none;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Exportar dados
+      </button>
+      <button class="btn-add" id="importBtn" style="background:transparent;border:1px solid var(--gold);color:var(--gold);box-shadow:none;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Importar dados
+      </button>
+      <input type="file" id="importFile" accept=".json" style="display:none;">
+      <button class="btn-add" id="toggleFormBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Novo lote
+      </button>
+    </div>
+  </div>
+
+  <div class="summary" id="summary"></div>
+
+  <div class="dashboard">
+    <div class="dashboard-header">
+      <h2>Leilões<span class="count" id="auctionCount"></span></h2>
+      <div class="filter-chip" id="filterChip" style="display:none;">
+        <span id="filterLabel"></span>
+        <button id="clearFilter" title="Limpar filtro">✕</button>
+      </div>
+    </div>
+    <div class="auction-cards" id="auctionCards"></div>
+  </div>
+
+  <div class="add-form" id="addForm">
+    <h3>Registrar novo lote</h3>
+    <div class="form-grid meta">
+      <div class="field">
+        <label>Fornecedor</label>
+        <input type="text" id="newFornecedor" class="text-input" placeholder="Nome do fornecedor">
+      </div>
+      <div class="field">
+        <label>Nº do leilão</label>
+        <input type="text" id="newAuctionNumber" class="text-input" placeholder="Ex: 042/2026">
+      </div>
+      <div class="field">
+        <label>Data do leilão</label>
+        <input type="date" id="newAuctionDate">
+      </div>
+    </div>
+    <hr class="form-divider">
+    <div class="form-grid">
+      <div class="field">
+        <label>Nome do item</label>
+        <input type="text" id="newName" class="text-input" placeholder="Ex: Cômoda antiga">
+      </div>
+      <div class="field">
+        <label>Aquisição (R$)</label>
+        <input type="number" id="newAcq" placeholder="0,00" step="0.01" min="0">
+      </div>
+      <div class="field">
+        <label>Reparo (R$)</label>
+        <input type="number" id="newRep" placeholder="0,00" step="0.01" min="0">
+      </div>
+      <div class="field">
+        <label>Venda (R$)</label>
+        <input type="number" id="newSale" placeholder="opcional" step="0.01" min="0">
+      </div>
+    </div>
+    <div class="form-grid" style="grid-template-columns:1fr 3fr;">
+      <div class="field">
+        <label>Comissão plataforma (%)</label>
+        <input type="number" id="newPlatformPct" placeholder="0" step="0.1" min="0">
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn-secondary" id="cancelAdd">Cancelar</button>
+      <button class="btn-primary" id="confirmAdd">Adicionar lote</button>
+    </div>
+  </div>
+
+  <div id="lotsContainer">
+    <div class="loading">Carregando lotes…</div>
+  </div>
+
+  <div class="footnote">Comissão do leiloeiro fixa em 5% sobre o valor de venda. Os dados ficam salvos automaticamente neste app.</div>
+</div>
+
+<script>
+const STORAGE_KEY = 'auction-cost-book';
+const ACCESS_KEY = 'auction-access-password';
+const AUCTIONEER_COMMISSION_PCT = 5; // fixo
+let state = { counter: 0, items: [] };
+let loaded = false;
+let activeAuctionFilter = null; // null = mostrar todos os lotes
+let currentPassword = null;
+let authenticated = false;
+
+function fmtCurrency(n){
+  return (n||0).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+}
+
+async function initAuth(){
+  try{
+    const res = await window.storage.get(ACCESS_KEY, true);
+    currentPassword = (res && res.value) ? res.value : null;
+  }catch(e){
+    currentPassword = null;
+  }
+  if(currentPassword){
+    renderAuthScreen('login');
+  } else {
+    renderAuthScreen('setup');
+  }
+}
+
+function renderAuthScreen(mode, errorMsg){
+  const overlay = document.getElementById('authOverlay');
+  if(mode === 'setup'){
+    overlay.innerHTML = `
+      <div class="auth-card">
+        <div class="auth-glyph">§</div>
+        <h2>Configurar acesso da equipe</h2>
+        <div class="auth-sub">Defina a senha única que sua equipe vai usar para entrar no Livro de Lotes.</div>
+        <label>Nova senha</label>
+        <input type="password" id="setupPass1" autocomplete="new-password">
+        <label>Confirmar senha</label>
+        <input type="password" id="setupPass2" autocomplete="new-password">
+        <div class="auth-error">${errorMsg || ''}</div>
+        <button class="btn-primary" id="setupSubmit">Salvar senha e entrar</button>
+      </div>
+    `;
+    document.getElementById('setupSubmit').addEventListener('click', async () => {
+      const p1 = document.getElementById('setupPass1').value;
+      const p2 = document.getElementById('setupPass2').value;
+      if(!p1 || p1.length < 4){
+        renderAuthScreen('setup', 'A senha precisa ter pelo menos 4 caracteres.');
+        return;
+      }
+      if(p1 !== p2){
+        renderAuthScreen('setup', 'As senhas não coincidem.');
+        return;
+      }
+      try{
+        await window.storage.set(ACCESS_KEY, p1, true);
+        currentPassword = p1;
+        unlockApp();
+      }catch(e){
+        renderAuthScreen('setup', 'Não foi possível salvar a senha. Tente novamente.');
+      }
+    });
+  } else if(mode === 'change'){
+    overlay.innerHTML = `
+      <div class="auth-card">
+        <div class="auth-glyph">§</div>
+        <h2>Alterar senha da equipe</h2>
+        <div class="auth-sub">Essa senha vale para todos que acessam este Livro de Lotes.</div>
+        <label>Senha atual</label>
+        <input type="password" id="changeOld" autocomplete="current-password">
+        <label>Nova senha</label>
+        <input type="password" id="changeNew1" autocomplete="new-password">
+        <label>Confirmar nova senha</label>
+        <input type="password" id="changeNew2" autocomplete="new-password">
+        <div class="auth-error">${errorMsg || ''}</div>
+        <button class="btn-primary" id="changeSubmit">Salvar nova senha</button>
+        <div class="auth-switch"><a id="cancelChange">Cancelar</a></div>
+      </div>
+    `;
+    document.getElementById('cancelChange').addEventListener('click', () => {
+      overlay.style.display = 'none';
+    });
+    document.getElementById('changeSubmit').addEventListener('click', async () => {
+      const oldP = document.getElementById('changeOld').value;
+      const n1 = document.getElementById('changeNew1').value;
+      const n2 = document.getElementById('changeNew2').value;
+      if(oldP !== currentPassword){
+        renderAuthScreen('change', 'Senha atual incorreta.');
+        return;
+      }
+      if(!n1 || n1.length < 4){
+        renderAuthScreen('change', 'A nova senha precisa ter pelo menos 4 caracteres.');
+        return;
+      }
+      if(n1 !== n2){
+        renderAuthScreen('change', 'As novas senhas não coincidem.');
+        return;
+      }
+      try{
+        await window.storage.set(ACCESS_KEY, n1, true);
+        currentPassword = n1;
+        overlay.style.display = 'none';
+        alert('Senha alterada com sucesso.');
+      }catch(e){
+        renderAuthScreen('change', 'Não foi possível salvar. Tente novamente.');
+      }
+    });
+  } else {
+    overlay.innerHTML = `
+      <div class="auth-card">
+        <div class="auth-glyph">§</div>
+        <h2>Acesso restrito</h2>
+        <div class="auth-sub">Digite a senha da equipe para abrir o Livro de Lotes.</div>
+        <label>Senha</label>
+        <input type="password" id="loginPass" autocomplete="current-password">
+        <div class="auth-error">${errorMsg || ''}</div>
+        <button class="btn-primary" id="loginSubmit">Entrar</button>
+      </div>
+    `;
+    const submit = () => {
+      const val = document.getElementById('loginPass').value;
+      if(val === currentPassword){
+        unlockApp();
+      } else {
+        renderAuthScreen('login', 'Senha incorreta.');
+      }
+    };
+    document.getElementById('loginSubmit').addEventListener('click', submit);
+    document.getElementById('loginPass').addEventListener('keydown', (e) => {
+      if(e.key === 'Enter') submit();
+    });
+  }
+  overlay.style.display = 'flex';
+}
+
+function unlockApp(){
+  authenticated = true;
+  document.getElementById('authOverlay').style.display = 'none';
+  if(!loaded){
+    loadState();
+  }
+}
+
+document.getElementById('logoutBtn').addEventListener('click', () => {
+  authenticated = false;
+  renderAuthScreen('login');
+});
+document.getElementById('changePassBtn').addEventListener('click', () => {
+  renderAuthScreen('change');
+});
+
+async function loadState(){
+  try{
+    const res = await window.storage.get(STORAGE_KEY, false);
+    if(res && res.value){
+      const parsed = JSON.parse(res.value);
+      if(parsed && Array.isArray(parsed.items)){
+        state = parsed;
+        state.items.forEach(i => {
+          if(i.fornecedor === undefined) i.fornecedor = '';
+          if(i.auctionNumber === undefined) i.auctionNumber = '';
+          if(i.auctionDate === undefined) i.auctionDate = '';
+          if(i.platformCommissionPct === undefined) i.platformCommissionPct = 0;
+        });
+      }
+    }
+  }catch(e){
+    // key doesn't exist yet, keep default state
+  }
+  loaded = true;
+  render();
+}
+
+async function saveState(){
+  try{
+    await window.storage.set(STORAGE_KEY, JSON.stringify(state), false);
+  }catch(e){
+    console.error('Falha ao salvar dados:', e);
+  }
+}
+
+function addLot(data){
+  state.counter += 1;
+  state.items.push({
+    id: 'lot_' + Date.now() + '_' + Math.random().toString(36).slice(2,7),
+    lot: state.counter,
+    name: data.name || 'Item sem nome',
+    fornecedor: data.fornecedor || '',
+    auctionNumber: data.auctionNumber || '',
+    auctionDate: data.auctionDate || '',
+    acquisition: data.acq || 0,
+    repair: data.rep || 0,
+    sale: data.sale || 0,
+    platformCommissionPct: data.platformPct || 0
+  });
+  saveState();
+  render();
+}
+
+function updateLot(id, field, value){
+  const item = state.items.find(i => i.id === id);
+  if(!item) return;
+  const textFields = ['name','fornecedor','auctionNumber','auctionDate'];
+  if(textFields.includes(field)){
+    item[field] = value;
+  } else {
+    item[field] = parseFloat(value) || 0;
+  }
+  saveState();
+  renderSummary();
+  renderAuctionDashboard();
+  if(field === 'auctionNumber' && activeAuctionFilter){
+    renderLots(); // o lote pode ter saído do leilão filtrado
+  } else {
+    renderLotDynamic(id);
+  }
+}
+
+function deleteLot(id){
+  state.items = state.items.filter(i => i.id !== id);
+  saveState();
+  render();
+}
+
+function lotMarginInfo(item){
+  const invested = item.acquisition + item.repair;
+  const auctioneerCommission = item.sale > 0 ? item.sale * (AUCTIONEER_COMMISSION_PCT/100) : 0;
+  const platformCommission = item.sale > 0 ? item.sale * ((item.platformCommissionPct||0)/100) : 0;
+  const margin = item.sale - invested - auctioneerCommission - platformCommission;
+  const roi = invested > 0 ? (margin / invested) * 100 : 0;
+  return { invested, auctioneerCommission, platformCommission, margin, roi, isSold: item.sale > 0 };
+}
+
+function renderSummary(){
+  const invested = state.items.reduce((s,i) => s + i.acquisition + i.repair, 0);
+  const sold = state.items.filter(i => i.sale > 0);
+  const revenue = sold.reduce((s,i) => s + i.sale, 0);
+  const margin = sold.reduce((s,i) => s + lotMarginInfo(i).margin, 0);
+  const investedSold = sold.reduce((s,i) => s + i.acquisition + i.repair, 0);
+  const roi = investedSold > 0 ? (margin / investedSold) * 100 : 0;
+
+  const summaryEl = document.getElementById('summary');
+  summaryEl.innerHTML = `
+    <div class="cell">
+      <div class="label">Total investido</div>
+      <div class="value">${fmtCurrency(invested)}</div>
+    </div>
+    <div class="cell">
+      <div class="label">Total arrematado</div>
+      <div class="value">${fmtCurrency(revenue)}</div>
+    </div>
+    <div class="cell ${margin > 0 ? 'gain' : margin < 0 ? 'loss' : ''}">
+      <div class="label">Margem total</div>
+      <div class="value">${fmtCurrency(margin)}</div>
+    </div>
+    <div class="cell ${roi > 0 ? 'gain' : roi < 0 ? 'loss' : ''}">
+      <div class="label">ROI médio</div>
+      <div class="value">${roi.toFixed(1)}%</div>
+    </div>
+  `;
+}
+
+function commissionBreakdownHTML(item, info){
+  return `
+    <div class="commission-breakdown">
+      <span>Comissão leiloeiro (5%): <b>${fmtCurrency(info.auctioneerCommission)}</b></span>
+      <span>Comissão plataforma (${item.platformCommissionPct||0}%): <b>${fmtCurrency(info.platformCommission)}</b></span>
+    </div>
+  `;
+}
+
+function lotBottomHTML(margin, roi, isSold){
+  const marginClass = margin > 0 ? 'gain' : margin < 0 ? 'loss' : '';
+  const stampClass = !isSold ? 'pending' : (margin >= 0 ? 'gain' : 'loss');
+  const stampText = !isSold ? 'Em estoque' : (margin >= 0 ? 'Lucro' : 'Prejuízo');
+  return `
+    <div class="margin-line" style="${marginClass ? `color:var(--${marginClass})` : ''}">
+      Margem líquida: ${fmtCurrency(margin)}
+      <span class="roi">${isSold ? `ROI ${roi.toFixed(1)}%` : 'aguardando venda'}</span>
+    </div>
+    <div class="stamp ${stampClass}">${stampText}</div>
+  `;
+}
+
+function renderLotDynamic(id){
+  const item = state.items.find(i => i.id === id);
+  if(!item) return;
+  const lotEl = document.querySelector(`.lot[data-id="${id}"]`);
+  if(!lotEl) return;
+  const info = lotMarginInfo(item);
+  const breakdownEl = lotEl.querySelector('.commission-breakdown');
+  if(breakdownEl){
+    breakdownEl.outerHTML = commissionBreakdownHTML(item, info);
+  }
+  const bottomEl = lotEl.querySelector('.lot-bottom');
+  if(bottomEl){
+    bottomEl.innerHTML = lotBottomHTML(info.margin, info.roi, info.isSold);
+  }
+}
+
+function auctionKeyOf(item){
+  return (item.auctionNumber && item.auctionNumber.trim()) ? item.auctionNumber.trim() : '__sem_numero__';
+}
+
+function groupByAuction(){
+  const groups = {};
+  state.items.forEach(item => {
+    const key = auctionKeyOf(item);
+    if(!groups[key]){
+      groups[key] = {
+        key,
+        label: key === '__sem_numero__' ? 'Sem número' : key,
+        dates: new Set(),
+        count: 0,
+        invested: 0,
+        revenue: 0,
+        margin: 0
+      };
+    }
+    const g = groups[key];
+    const info = lotMarginInfo(item);
+    g.count += 1;
+    g.invested += item.acquisition + item.repair;
+    if(item.auctionDate) g.dates.add(item.auctionDate);
+    if(info.isSold){
+      g.revenue += item.sale;
+      g.margin += info.margin;
+    }
+  });
+  return Object.values(groups).sort((a,b) => {
+    const da = [...a.dates].sort().pop() || '';
+    const db = [...b.dates].sort().pop() || '';
+    if(da !== db) return db.localeCompare(da); // mais recente primeiro
+    return a.label.localeCompare(b.label);
+  });
+}
+
+function renderAuctionDashboard(){
+  const groups = groupByAuction();
+  const countEl = document.getElementById('auctionCount');
+  countEl.textContent = groups.length > 0 ? `(${groups.length})` : '';
+
+  const cardsEl = document.getElementById('auctionCards');
+  if(groups.length === 0){
+    cardsEl.innerHTML = `<div class="no-auctions">Nenhum leilão registrado ainda. Os lotes que você adicionar vão aparecer agrupados aqui.</div>`;
+  } else {
+    cardsEl.innerHTML = groups.map(g => {
+      const dateLabel = g.dates.size > 0 ? [...g.dates].sort().map(fmtDate).join(', ') : 'Sem data';
+      const marginClass = g.margin > 0 ? 'gain' : g.margin < 0 ? 'loss' : '';
+      const isActive = activeAuctionFilter === g.key;
+      return `
+        <button class="auction-card ${isActive ? 'active' : ''}" data-auction-key="${escapeHtml(g.key)}" title="Ver lotes deste leilão">
+          <div class="ac-number">${escapeHtml(g.label)}</div>
+          <div class="ac-date">${escapeHtml(dateLabel)}</div>
+          <div class="ac-stats">
+            <span>${g.count} lote${g.count === 1 ? '' : 's'} · investido ${fmtCurrency(g.invested)}</span>
+            <span class="ac-margin ${marginClass}">Margem: ${fmtCurrency(g.margin)}</span>
+          </div>
+        </button>
+      `;
+    }).join('');
+  }
+
+  const filterChip = document.getElementById('filterChip');
+  const filterLabel = document.getElementById('filterLabel');
+  if(activeAuctionFilter){
+    const g = groups.find(x => x.key === activeAuctionFilter);
+    filterLabel.textContent = `Leilão: ${g ? g.label : activeAuctionFilter}`;
+    filterChip.style.display = 'flex';
+  } else {
+    filterChip.style.display = 'none';
+  }
+}
+
+function fmtDate(d){
+  if(!d) return '';
+  const parts = d.split('-');
+  if(parts.length !== 3) return d;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+function renderLots(){
+  const container = document.getElementById('lotsContainer');
+  const visibleItems = activeAuctionFilter
+    ? state.items.filter(i => auctionKeyOf(i) === activeAuctionFilter)
+    : state.items;
+
+  if(state.items.length === 0){
+    container.innerHTML = `
+      <div class="empty-state">
+        <div class="glyph">§</div>
+        <div>Nenhum lote registrado ainda.<br>Clique em "Novo lote" para começar o livro.</div>
+      </div>
+    `;
+    return;
+  }
+
+  if(visibleItems.length === 0){
+    container.innerHTML = `
+      <div class="empty-state">
+        <div class="glyph">§</div>
+        <div>Nenhum lote encontrado para este leilão.</div>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = `<div class="lots">${visibleItems.map(item => {
+    const info = lotMarginInfo(item);
+    return `
+      <div class="lot" data-id="${item.id}">
+        <div class="lot-tab">
+          <div class="lot-label">Lote</div>
+          <div class="lot-num">${String(item.lot).padStart(3,'0')}</div>
+        </div>
+        <div class="lot-body">
+          <div class="lot-top">
+            <input class="lot-name-input" value="${escapeHtml(item.name)}" data-id="${item.id}" data-field="name">
+            <button class="lot-delete" data-id="${item.id}" title="Excluir lote">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+            </button>
+          </div>
+          <div class="lot-meta">
+            <div class="meta-field">
+              <label>Fornecedor</label>
+              <input type="text" placeholder="—" value="${escapeHtml(item.fornecedor)}" data-id="${item.id}" data-field="fornecedor">
+            </div>
+            <div class="meta-field">
+              <label>Nº do leilão</label>
+              <input type="text" placeholder="—" value="${escapeHtml(item.auctionNumber)}" data-id="${item.id}" data-field="auctionNumber">
+            </div>
+            <div class="meta-field">
+              <label>Data do leilão</label>
+              <input type="date" value="${item.auctionDate}" data-id="${item.id}" data-field="auctionDate">
+            </div>
+          </div>
+          <div class="lot-figures">
+            <div class="figure">
+              <label>Aquisição</label>
+              <div class="currency-wrap"><span>R$</span><input type="number" step="0.01" min="0" value="${item.acquisition}" data-id="${item.id}" data-field="acquisition"></div>
+            </div>
+            <div class="figure">
+              <label>Reparo</label>
+              <div class="currency-wrap"><span>R$</span><input type="number" step="0.01" min="0" value="${item.repair}" data-id="${item.id}" data-field="repair"></div>
+            </div>
+            <div class="figure">
+              <label>Venda</label>
+              <div class="currency-wrap"><span>R$</span><input type="number" step="0.01" min="0" value="${item.sale}" data-id="${item.id}" data-field="sale"></div>
+            </div>
+            <div class="figure">
+              <label>Com. plataforma</label>
+              <div class="currency-wrap"><input type="number" step="0.1" min="0" value="${item.platformCommissionPct}" data-id="${item.id}" data-field="platformCommissionPct"><span style="padding:0 9px 0 0;">%</span></div>
+            </div>
+          </div>
+          ${commissionBreakdownHTML(item, info)}
+          <div class="lot-bottom">
+            ${lotBottomHTML(info.margin, info.roi, info.isSold)}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('')}</div>`;
+}
+
+function escapeHtml(str){
+  const div = document.createElement('div');
+  div.textContent = str || '';
+  return div.innerHTML;
+}
+
+function render(){
+  if(!loaded) return;
+  renderSummary();
+  renderAuctionDashboard();
+  renderLots();
+}
+
+document.addEventListener('input', (e) => {
+  if(e.target.matches('.lot-body input[data-field]')){
+    updateLot(e.target.dataset.id, e.target.dataset.field, e.target.value);
+  }
+});
+document.addEventListener('click', (e) => {
+  const delBtn = e.target.closest('.lot-delete');
+  if(delBtn){
+    deleteLot(delBtn.dataset.id);
+    return;
+  }
+  const card = e.target.closest('.auction-card');
+  if(card){
+    const key = card.dataset.auctionKey;
+    activeAuctionFilter = (activeAuctionFilter === key) ? null : key;
+    renderAuctionDashboard();
+    renderLots();
+    return;
+  }
+  if(e.target.closest('#clearFilter')){
+    activeAuctionFilter = null;
+    renderAuctionDashboard();
+    renderLots();
+  }
+});
+
+const addForm = document.getElementById('addForm');
+document.getElementById('toggleFormBtn').addEventListener('click', () => {
+  addForm.classList.toggle('open');
+  if(addForm.classList.contains('open')){
+    document.getElementById('newFornecedor').focus();
+  }
+});
+document.getElementById('cancelAdd').addEventListener('click', () => {
+  clearForm();
+  addForm.classList.remove('open');
+});
+document.getElementById('confirmAdd').addEventListener('click', () => {
+  const data = {
+    name: document.getElementById('newName').value.trim(),
+    fornecedor: document.getElementById('newFornecedor').value.trim(),
+    auctionNumber: document.getElementById('newAuctionNumber').value.trim(),
+    auctionDate: document.getElementById('newAuctionDate').value,
+    acq: parseFloat(document.getElementById('newAcq').value) || 0,
+    rep: parseFloat(document.getElementById('newRep').value) || 0,
+    sale: parseFloat(document.getElementById('newSale').value) || 0,
+    platformPct: parseFloat(document.getElementById('newPlatformPct').value) || 0
+  };
+  addLot(data);
+  clearForm();
+  addForm.classList.remove('open');
+});
+function clearForm(){
+  document.getElementById('newName').value = '';
+  document.getElementById('newFornecedor').value = '';
+  document.getElementById('newAuctionNumber').value = '';
+  document.getElementById('newAuctionDate').value = '';
+  document.getElementById('newAcq').value = '';
+  document.getElementById('newRep').value = '';
+  document.getElementById('newSale').value = '';
+  document.getElementById('newPlatformPct').value = '';
+}
+
+document.getElementById('exportBtn').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const dateStr = new Date().toISOString().slice(0,10);
+  a.href = url;
+  a.download = `livro-de-lotes-backup-${dateStr}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
+
+document.getElementById('importBtn').addEventListener('click', () => {
+  document.getElementById('importFile').click();
+});
+
+document.getElementById('importFile').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (evt) => {
+    try{
+      const parsed = JSON.parse(evt.target.result);
+      if(parsed && Array.isArray(parsed.items)){
+        const proceed = confirm('Isso vai substituir todos os lotes atuais pelos dados do arquivo importado. Deseja continuar?');
+        if(proceed){
+          parsed.items.forEach(i => {
+            if(i.fornecedor === undefined) i.fornecedor = '';
+            if(i.auctionNumber === undefined) i.auctionNumber = '';
+            if(i.auctionDate === undefined) i.auctionDate = '';
+            if(i.platformCommissionPct === undefined) i.platformCommissionPct = 0;
+          });
+          state = parsed;
+          saveState();
+          render();
+          alert('Dados importados com sucesso.');
+        }
+      } else {
+        alert('Arquivo inválido: não parece ser um backup do Livro de Lotes.');
+      }
+    }catch(err){
+      alert('Não foi possível ler o arquivo. Verifique se é um JSON válido exportado deste app.');
+    }
+    e.target.value = '';
+  };
+  reader.readAsText(file);
+});
+
+initAuth();
+</script>
+</body>
+</html>
